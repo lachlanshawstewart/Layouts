@@ -152,13 +152,28 @@ final class Store: ObservableObject {
         return "Layout \(n)"
     }
 
-    func add(_ layout: Layout) { layouts.append(layout) }
+    /// The layout last restored or saved, kept across launches.
+    var lastUsed: Layout? {
+        guard let text = UserDefaults.standard.string(forKey: "lastUsedLayout"),
+              let id = UUID(uuidString: text) else { return nil }
+        return layouts.first { $0.id == id }
+    }
+
+    private func markUsed(_ id: UUID) {
+        UserDefaults.standard.set(id.uuidString, forKey: "lastUsedLayout")
+    }
+
+    func add(_ layout: Layout) {
+        layouts.append(layout)
+        markUsed(layout.id)
+    }
 
     func delete(_ id: UUID) { layouts.removeAll { $0.id == id } }
 
     func replaceWindows(of id: UUID, with windows: [SavedWindow]) {
         guard let i = layouts.firstIndex(where: { $0.id == id }) else { return }
         layouts[i].windows = windows
+        markUsed(id)
     }
 
     /// Gives a layout a shortcut, taking it off any other layout that had the same keys.
@@ -176,6 +191,7 @@ final class Store: ObservableObject {
 
     func restore(_ id: UUID) {
         guard let layout = layouts.first(where: { $0.id == id }) else { return }
+        markUsed(id)
         WindowArranger.restore(layout)
     }
 }

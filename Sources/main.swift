@@ -45,9 +45,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let header = NSMenuItem(title: "Restore", action: nil, keyEquivalent: "")
             header.isEnabled = false
             menu.addItem(header)
+            let lastUsedID = store.lastUsed?.id
             for layout in store.layouts {
                 let entry = item(layout.name, #selector(restoreLayout(_:)))
                 entry.representedObject = layout.id
+                entry.state = layout.id == lastUsedID ? .on : .off
                 if let shortcut = layout.shortcut {
                     entry.keyEquivalent = shortcut.menuKey
                     entry.keyEquivalentModifierMask = shortcut.menuModifiers
@@ -58,6 +60,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
 
         menu.addItem(.separator())
+        if let last = store.lastUsed {
+            let update = item("Update “\(last.name)” to Current Windows", #selector(updateLastUsed))
+            update.toolTip = "Replace the last layout you used with where your windows are now"
+            menu.addItem(update)
+        }
         menu.addItem(item("Save Current Windows as Layout…", #selector(saveNewLayout)))
         menu.addItem(item("Manage Layouts & Shortcuts…", #selector(showManageWindow)))
         menu.addItem(.separator())
@@ -84,6 +91,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         guard let windows = captureOrExplain() else { return }
         guard let name = askName(suggested: store.nextName(), windowCount: windows.count) else { return }
         store.add(Layout(name: name, windows: windows))
+    }
+
+    @objc private func updateLastUsed() {
+        guard let last = store.lastUsed else { return }
+        updateLayout(last.id)
     }
 
     private func updateLayout(_ id: UUID) {
